@@ -270,6 +270,35 @@ class ContextTests(ScaffoldCase):
         self.assertErrorContains("phase badge shows 0")
 
 
+class ModeTests(ScaffoldCase):
+    def config(self, **values) -> None:
+        self.write(".scaffold.json", json.dumps(values))
+
+    def test_missing_mode_is_single(self) -> None:
+        self.assertClean()
+
+    def test_single_mode_ignores_account(self) -> None:
+        self.config(mode="single", account=None)
+        self.assertClean()
+
+    def test_unknown_mode_fails(self) -> None:
+        self.config(mode="swarm")
+        self.assertErrorContains("'mode' must be one of")
+
+    def test_factory_mode_needs_account(self) -> None:
+        self.config(mode="factory")
+        self.assertErrorContains("factory mode needs 'account'")
+
+    def test_factory_mode_rejects_unknown_account(self) -> None:
+        self.config(mode="factory", account="team")
+        self.assertErrorContains("got 'team'")
+
+    def test_factory_mode_with_account_is_clean(self) -> None:
+        for account in ("work", "personal"):
+            self.config(mode="factory", account=account)
+            self.assertClean()
+
+
 @unittest.skipUnless(shutil.which("git"), "git not available")
 class TagTests(ScaffoldCase):
     def setUp(self) -> None:

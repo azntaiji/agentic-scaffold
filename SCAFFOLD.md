@@ -1,6 +1,6 @@
 # Agentic coding scaffold
 
-Scaffold version: 1.6.0
+Scaffold version: 1.7.0
 
 A template repository for building software with coding agents in phases, with human
 approval between phases and deliberate control over what the agent has to read. It is
@@ -81,10 +81,12 @@ new session            next phase
 | `docs/acceptance.json` | Pass/fail criteria per phase | Agent flips `passes` only |
 | `docs/decisions/`, `docs/RFIS.md` | Decisions and open questions | Both |
 | `docs/process/` | Procedures, read on demand | Human |
+| `docs/process/factory.md` | Factory mode: roles, branches, escalation, Orca rules | Human |
 | `docs/archive/` | Finished phases, cold storage | Agent, at gate close |
 | `profiles/` | Per-language commands, versioning, CI, guides, starter files | Human |
 | `scripts/check_scaffold.py` | Enforcement, standard-library Python 3.9+ | Human |
-| `.scaffold.json` | Limits, allowlists, version mirrors | Human |
+| `.scaffold.json` | Mode, account, limits, allowlists, version mirrors | Human |
+| `.github/` | Scaffold check and factory-mode `low-risk` job, CODEOWNERS template | Human |
 
 ## What is enforced, and what is convention
 
@@ -101,13 +103,21 @@ and fails when:
 - an unlisted Markdown file appears in the repository root, or a report-style file
   appears under `docs/`;
 - a `vX.Y.Z` tag names a version that is not approved in GATES.md, or sits on a commit
-  whose `VERSION` differs (turn off with `check_tags` in `.scaffold.json`).
+  whose `VERSION` differs (turn off with `check_tags` in `.scaffold.json`);
+- `mode` in `.scaffold.json` is not `single` or `factory`, or factory mode has no
+  `account` of `work` or `personal`.
+
+In factory mode, on pull requests to `main`, the `low-risk` job passes when the pull
+request touches no protected path and is Markdown-only, whitespace-only, or a
+Dependabot patch bump, and is skipped otherwise. It never approves or merges; the merge
+rule is in `docs/process/factory.md`.
 
 Everything else in `AGENTS.md` is convention that the agent is asked to follow. In
 particular, the check cannot tell who edited `GATES.md`, so an agent-recorded approval
 rests on the confirmation rule in `docs/process/gates.md`. If approvals must be
 hand-signed, drop the "By reply" route, turn on branch protection, and fill in
-`.github/CODEOWNERS`.
+`.github/CODEOWNERS`. Factory mode drops the "By reply" route; branch protection and
+CODEOWNERS are still yours to set up.
 
 ## Customizing
 
@@ -120,7 +130,12 @@ hand-signed, drop the "By reply" route, turn on branch protection, and fill in
   pushes the tag only after the branch push.
 - **Keeping tagging human-only:** restore the old rule in `AGENTS.md`, S-01 in
   `docs/decisions/DECISIONS.md`, and steps 6–9 of the gate close routine.
-- **Phase branches instead of trunk:** decide D-03 in `docs/decisions/DECISIONS.md`.
+- **Phase branches instead of trunk:** decide D-03 in `docs/decisions/DECISIONS.md`,
+  or use factory mode.
+- **Factory mode (several agents under an orchestrator):** set `"mode": "factory"` and
+  `"account": "work"` or `"personal"` in `.scaffold.json`, then follow
+  `docs/process/factory.md`. It uses phase and task branches and hand-signed gates
+  (S-04). The default, `"mode": "single"`, changes nothing.
 - **Keeping raw output as audit evidence:** remove the `artifacts/` lines from
   `.gitignore`.
 - **Another language:** copy `profiles/_template/`.

@@ -60,6 +60,8 @@ addresses the notes and requests the gate again.
 
 ### By reply (agent records it)
 
+Not available in factory mode: gates there are hand-signed (`factory.md`).
+
 The human replies to the gate request with one of:
 
 - `approved`: the proposed version;
@@ -138,6 +140,8 @@ harness blocks it, ask the human to run `/yeet`; do not reproduce its push with 
 commands.
 
 The next phase starts in a new session.
+
+In factory mode, follow "Gate close" in `factory.md` for steps 6 to 9.
 
 ## What CI enforces
 

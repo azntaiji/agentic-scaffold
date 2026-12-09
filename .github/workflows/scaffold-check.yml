@@ -13,6 +13,8 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,3 +23,82 @@ jobs:
         run: python3 scripts/check_scaffold.py
       - name: Scaffold check self-tests
         run: python3 -m unittest discover -s scripts -p "test_*.py"
+      - name: Read mode
+        id: mode
+        run: |
+          mode=$(python3 -c 'import json; print(json.load(open(".scaffold.json")).get("mode", "single"))')
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+  # Factory mode only (docs/process/factory.md). `classify` always succeeds and sets
+  # `low_risk`; the `low-risk` job runs only when it is true, so low-risk pull requests
+  # show low-risk as passed and all others show it as skipped. Neither job approves or
+  # merges. If the project's CI runs in another workflow, add its jobs to `needs:` or
+  # move these jobs there.
+  classify:
+    needs: check
+    if: >-
+      github.event_name == 'pull_request' && github.base_ref == 'main' &&
+      needs.check.outputs.mode == 'factory'
+    runs-on: ubuntu-latest
+    outputs:
+      low_risk: ${{ steps.classify.outputs.low_risk }}
+      reason: ${{ steps.classify.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Classify the change
+        id: classify
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          result() {
+            echo "low_risk=$1" >> "$GITHUB_OUTPUT"
+            echo "reason=$2" >> "$GITHUB_OUTPUT"
+            echo "low_risk=$1: $2"
+            exit 0
+          }
+          files=$(git diff --name-only "$BASE...$HEAD")
+          printf 'Changed files:\n%s\n\n' "$files"
+
+          protected='^(GATES\.md|VERSION|AGENTS\.md|CLAUDE\.md|docs/PLAN\.md|docs/SPEC\.md|docs/acceptance\.json|docs/process/|docs/decisions/|profiles/|\.scaffold\.json|\.github/|scripts/)'
+          if grep -Eq "$protected" <<<"$files"; then
+            result false "touches a protected path"
+          fi
+
+          if ! grep -Evq '\.md$' <<<"$files"; then
+            result true "Markdown only, outside protected paths"
+          fi
+
+          # Whitespace-only: with whitespace ignored, the diff holds nothing but file
+          # headers. Binary, mode, rename, and content changes all leave other lines.
+          if ! git diff -w --ignore-blank-lines "$BASE...$HEAD" \
+              | grep -Evq '^(diff --git |index |--- |\+\+\+ )'; then
+            result true "whitespace-only changes"
+          fi
+
+          if [ "$AUTHOR" = "dependabot[bot]" ] && python3 - "$TITLE" <<'PY'
+          import re, sys
+          m = re.search(r"from v?(\d+)\.(\d+)\.(\d+) to v?(\d+)\.(\d+)\.(\d+)\b", sys.argv[1])
+          ok = m and m.group(1, 2) == m.group(4, 5) and int(m.group(6)) > int(m.group(3))
+          sys.exit(0 if ok else 1)
+          PY
+          then
+            result true "Dependabot patch-level bump"
+          fi
+
+          result false "needs normal review"
+
+  low-risk:
+    needs: classify
+    if: needs.classify.outputs.low_risk == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report
+        env:
+          REASON: ${{ needs.classify.outputs.reason }}
+        run: 'echo "Low-risk: $REASON"'

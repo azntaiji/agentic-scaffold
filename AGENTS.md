@@ -50,6 +50,19 @@ them or you need the reasoning behind a past decision.
   committed locally.
 - If the same fix has failed twice, stop. Write what you tried and learned in the
   STATUS.md handoff and recommend a fresh session.
+- In factory mode (`"mode": "factory"` in `.scaffold.json`), `docs/process/factory.md`
+  overrides the rules in this file on `GATES.md`, `STATUS.md`, pushing, and tags.
+
+## Simplicity
+
+- Build the simplest design that meets the acceptance criteria and is safe.
+- Add a dependency, abstraction, config option, service, environment, handoff, or
+  process step only when a named risk or acceptance criterion requires it. Name it
+  in one line.
+- If a simpler option exists with a small trade-off, present it first and state the
+  trade-off.
+- Keep plans, status notes, and gate evidence short.
+- This never waives gates, tests, or the scaffold check.
 
 ## Reserved for humans
 
@@ -130,4 +143,5 @@ usage commands change. Rules and badge formats: `docs/process/readme.md`.
 | Open questions | `docs/RFIS.md` |
 | Gate approvals | `GATES.md` |
 | Language conventions | `profiles/<lang>/PROFILE.md` |
+| Multi-agent (factory) mode | `docs/process/factory.md` |
 | Finished phases | `docs/archive/` |

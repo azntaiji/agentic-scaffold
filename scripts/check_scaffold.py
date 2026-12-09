@@ -2,7 +2,7 @@
 """Consistency checks for the agentic coding scaffold.
 
 Verifies gate ordering, acceptance criteria, context budgets, documentation sprawl,
-version agreement, and release tags. Standard library only; runs on Python 3.9 or later.
+version agreement, release tags, and the factory-mode settings. Standard library only; runs on Python 3.9 or later.
 
 Usage:
     python3 scripts/check_scaffold.py [--root PATH] [--quiet]
@@ -46,7 +46,12 @@ SPRAWL_RE = re.compile(
 
 PLACEHOLDER_RE = re.compile(r"<(PROJECT_NAME|OWNER|REPO|LICENSE|ONE_PARAGRAPH)\b[^>]*>")
 
+MODES = ("single", "factory")
+ACCOUNTS = ("work", "personal")
+
 DEFAULT_CONFIG = {
+    "mode": "single",
+    "account": None,
     "limits": {
         "agents_md_max_lines": 150,
         "agents_md_max_bytes": 24000,
@@ -656,10 +661,30 @@ def check_sprawl(root: Path, config: dict, report: Report) -> None:
         report.ok("docs: no stray report or summary files")
 
 
+def check_mode(config: dict, report: Report) -> None:
+    """Check "mode", and "account" when the mode is factory."""
+    mode = config.get("mode", "single")
+    if mode not in MODES:
+        report.error(f".scaffold.json: 'mode' must be one of {', '.join(MODES)}; got {mode!r}")
+        return
+    if mode == "single":
+        report.ok("mode: single")
+        return
+    account = config.get("account")
+    if account not in ACCOUNTS:
+        report.error(
+            f".scaffold.json: factory mode needs 'account' set to one of "
+            f"{', '.join(ACCOUNTS)}; got {account!r}"
+        )
+        return
+    report.ok(f"mode: factory, account {account}")
+
+
 def run_checks(root: Path) -> Report:
     """Run every check against the repository at root."""
     report = Report()
     config = load_config(root, report)
+    check_mode(config, report)
     phase, approved_versions = check_gates(root, report)
     check_version(root, config, report, approved_versions)
     check_tags(root, config, report, approved_versions)
