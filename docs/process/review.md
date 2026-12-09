@@ -21,7 +21,9 @@ Then check:
   names;
 - no decision marked Proposed or Open was built on.
 
-Report only gaps that affect correctness or the stated requirements, each with
+Flag anything that could be removed without failing an acceptance criterion.
+
+Otherwise report only gaps that affect correctness or the stated requirements, each with
 file:line and a one-sentence reason. Do not report style preferences. If there are no
 such gaps, say so.
 ```
